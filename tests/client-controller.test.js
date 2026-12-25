@@ -26,6 +26,7 @@ async function loadClient(fetchImpl) {
   const overlays = []
   const menus = []
   const effects = []
+  const events = {}
   const ctx = {
     locale: {
       getLocale: () => ({ active: 'zh' }),
@@ -34,6 +35,9 @@ async function loadClient(fetchImpl) {
     },
     contextMenus: {
       register(definition) { menus.push(definition); return () => {} },
+    },
+    on(name, handler) {
+      ;(events[name] ??= []).push(handler)
     },
     slots: {
       inject(name, callback) {
@@ -52,7 +56,7 @@ async function loadClient(fetchImpl) {
   plugin.apply(ctx)
   assert.equal(overlays.length, 1)
   const controller = overlays[0].definition.inject().controller
-  return { controller, menus, effects, revoked }
+  return { controller, menus, effects, revoked, events }
 }
 
 function payload(sessionId = 'session-1') {
@@ -161,6 +165,18 @@ test('supports roving template navigation keys', async () => {
   assert.equal(controller.moveTemplate('Home'), 'pr')
   assert.equal(controller.moveTemplate('Tab'), undefined)
   assert.equal(controller.store.getSnapshot().template, 'pr')
+})
+
+test('a successful /shiplog command opens the requested template', async () => {
+  const { controller, events } = await loadClient(async () => new Response(JSON.stringify(payload())))
+  assert.equal(events['command/executed'].length, 1)
+  events['command/executed'][0]('session-1', 'shiplog', { kind: 'success', text: 'ShipLog · Release' })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(controller.store.getSnapshot().status, 'ready')
+  assert.equal(controller.store.getSnapshot().template, 'release')
+  controller.close()
+  events['command/executed'][0]('session-1', 'shiplog', { kind: 'error', text: 'bad' })
+  assert.equal(controller.store.getSnapshot().open, false)
 })
 
 test('rejects clipboard completion from an edited or replaced document', async () => {

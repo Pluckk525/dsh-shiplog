@@ -22,6 +22,15 @@ npm run pack:inspect
 
 Add or update tests for behavior changes. Keep `README.md` and `README.zh-CN.md` synchronized when features, requirements, installation, or usage change. Inspect the dry-run package list when adding or renaming distributed files.
 
+## Architecture boundaries
+
+- `lib/core.js` is the host-independent generation core. Keep it free of filesystem, process, network, and DSH imports.
+- `lib/generate.js` owns DSH event normalization. `lib/git.js` owns read-only Git evidence. Do not put template logic in adapters.
+- CLI, MCP, and Action share the normalized input contract in `docs/INPUT_FORMAT.md`. Document any incompatible schema change.
+- Keep new commands, tools, and Action inputs read-only unless a separately reviewed user confirmation flow is added. Do not add hidden uploads, model calls, commits, or pushes.
+- Preserve the distinction between recorded/passed evidence, failed evidence, unknown outcomes, and unattributed working-tree changes.
+- Add fixture-based tests for every new adapter. MCP protocol changes need a stdio smoke test; Action changes need output/manifest assertions in a real temporary Git repository.
+
 ## Report a bug or propose a feature
 
 Use the appropriate issue template in the [public repository](https://github.com/Pluckk525/dsh-shiplog/issues/new/choose). Include:

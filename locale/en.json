@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ShipLog",
-    "description": "Turn a Session into editable PR descriptions, release notes, and handoff documents. Open the Session header's More actions menu and choose Generate ShipLog. English and Chinese drafts are generated locally from committed history and available change records, with no extra model request or third-party upload. Review the basic redaction and recorded validation before publishing; older change details may be unavailable after a Host restart. Disabling ShipLog removes its menu and dialog but leaves exported files unchanged.",
+    "description": "Turn a Session into evidence-aware PR descriptions, release notes, and handoff documents. Open More actions and choose Generate ShipLog, or use /shiplog [pr|release|handoff]. The dialog shows release readiness, concise highlights, source-aware file changes, and validation results, with supplemental Git working-tree evidence when available. English and Chinese drafts are generated locally with no extra model request or third-party upload. Uncommitted files not recorded by the Session are marked unattributed; unknown checks and unavailable history are disclosed. Review basic redaction before publishing. Disabling ShipLog leaves exported files unchanged.",
     "detail": "docs/DETAIL.md"
   }
 }

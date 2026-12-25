@@ -1,0 +1,61 @@
+name: ShipLog
+description: Generate local, evidence-aware PR descriptions, release notes, and handoff documents from real Git changes and recorded checks.
+author: Pluckk525
+inputs:
+  mode:
+    description: Documents to generate: all, pr, release, or handoff.
+    required: false
+    default: all
+  base:
+    description: Base Git ref for the committed range. Empty infers the event base or last reachable tag.
+    required: false
+    default: ""
+  head:
+    description: Head Git ref for the committed range.
+    required: false
+    default: ""
+  working_tree:
+    description: Read uncommitted working-tree files instead of a committed range.
+    required: false
+    default: "false"
+  title:
+    description: Optional document title.
+    required: false
+    default: ""
+  goal:
+    description: Optional goal or change rationale.
+    required: false
+    default: ""
+  summary:
+    description: Optional summary text, such as an AI final answer.
+    required: false
+    default: ""
+  summary_file:
+    description: Optional path to a UTF-8 summary file.
+    required: false
+    default: ""
+  checks:
+    description: JSON array of recorded validation objects with command and status (passed, failed, unknown).
+    required: false
+    default: "[]"
+  locale:
+    description: Draft locale: both, en, or zh.
+    required: false
+    default: both
+  output_dir:
+    description: Directory for generated Markdown and shiplog.json.
+    required: false
+    default: shiplog-output
+outputs:
+  readiness:
+    description: Release readiness status (ready, review, or needs-work).
+  output_dir:
+    description: Absolute output directory.
+  manifest:
+    description: Absolute path to shiplog.json.
+runs:
+  using: node20
+  main: lib/github-action.js
+branding:
+  icon: file-text
+  color: blue

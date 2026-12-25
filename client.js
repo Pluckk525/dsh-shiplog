@@ -6,6 +6,11 @@ window.__ModuleLoader__.load({
     const NS = 'shiplog'
     const TEMPLATES = ['pr', 'release', 'handoff']
     const LOCALES = ['zh', 'en']
+    const COMMAND_TEMPLATES = {
+      'ShipLog · PR': 'pr',
+      'ShipLog · Release': 'release',
+      'ShipLog · Handoff': 'handoff',
+    }
 
     const zh = {
       'menu.generate': '生成 ShipLog',
@@ -29,7 +34,7 @@ window.__ModuleLoader__.load({
       'dialog.titleCopied': 'PR 标题已复制',
       'dialog.downloaded': '已开始下载',
       'dialog.copyFailed': '复制失败，请选中文本手动复制',
-      'dialog.stats': '已记录 {files} 个文件 · 已识别 {checks} 项检查',
+      'dialog.stats': '{files} 个文件（{recorded} 有记录，{unattributed} 未归因） · {checks} 项检查（{passed} 通过，{failed} 失败，{unknown} 未知）',
       'dialog.changeWarning': '{count} 条变更记录不可用',
       'dialog.local': '本地生成 · 无额外模型请求',
       'dialog.review': '发布前请核对内容；基础脱敏无法识别所有敏感信息。',
@@ -37,6 +42,21 @@ window.__ModuleLoader__.load({
       'dialog.unsavedBody': '关闭后，本次编辑的草稿将丢失。',
       'dialog.keepEditing': '继续编辑',
       'dialog.discard': '放弃修改',
+      'readiness.heading': '发布就绪度',
+      'readiness.ready': '可以进入发布审查',
+      'readiness.review': '建议检查',
+      'readiness.needs-work': '需要处理',
+      'readiness.redactions': '已自动遮罩 {count} 处疑似凭证',
+      'readiness.issue.failed-checks': '{count} 项检查未通过',
+      'readiness.issue.unknown-checks': '{count} 项检查结果未知',
+      'readiness.issue.unsuccessful-turns': '存在未完成或非成功状态的 Turn：{statuses}',
+      'readiness.issue.interrupted-replies': '中断的部分回复已排除',
+      'readiness.issue.unavailable-changes': '{count} 条会话变更记录不可用',
+      'readiness.issue.unattributed-changes': '{count} 个 Git 工作区文件未被本次会话记录',
+      'readiness.issue.omitted-files': '{count} 个不同文件条目被 200 条保留上限省略',
+      'readiness.issue.source-omitted-files': '证据来源声明另有 {count} 条变更文件记录未列出',
+      'readiness.issue.no-recorded-changes': '没有可用的文件变更证据',
+      'readiness.issue.no-checks': '没有记录可识别的验证命令',
     }
     const en = {
       'menu.generate': 'Generate ShipLog',
@@ -60,7 +80,7 @@ window.__ModuleLoader__.load({
       'dialog.titleCopied': 'PR title copied',
       'dialog.downloaded': 'Download started',
       'dialog.copyFailed': 'Copy failed. Select the text and copy it manually.',
-      'dialog.stats': '{files} recorded files · {checks} recognized checks',
+      'dialog.stats': '{files} files ({recorded} recorded, {unattributed} unattributed) · {checks} checks ({passed} passed, {failed} failed, {unknown} unknown)',
       'dialog.changeWarning': '{count} change records unavailable',
       'dialog.local': 'Generated locally · No extra model request',
       'dialog.review': 'Review before publishing. Basic redaction does not catch every secret.',
@@ -68,6 +88,21 @@ window.__ModuleLoader__.load({
       'dialog.unsavedBody': 'Your edited drafts will be lost when this dialog closes.',
       'dialog.keepEditing': 'Keep editing',
       'dialog.discard': 'Discard changes',
+      'readiness.heading': 'Release readiness',
+      'readiness.ready': 'Ready for final review',
+      'readiness.review': 'Review suggested',
+      'readiness.needs-work': 'Needs work',
+      'readiness.redactions': '{count} possible credential(s) redacted',
+      'readiness.issue.failed-checks': '{count} check(s) failed',
+      'readiness.issue.unknown-checks': '{count} check(s) have an unknown result',
+      'readiness.issue.unsuccessful-turns': 'Turn(s) are unfinished or unsuccessful: {statuses}',
+      'readiness.issue.interrupted-replies': 'Interrupted partial replies were excluded',
+      'readiness.issue.unavailable-changes': '{count} session change record(s) unavailable',
+      'readiness.issue.unattributed-changes': '{count} Git working-tree file(s) were not recorded by this session',
+      'readiness.issue.omitted-files': '{count} distinct file entries were omitted by the 200-entry retention limit',
+      'readiness.issue.source-omitted-files': 'The evidence source reported {count} additional unlisted changed-file reference(s)',
+      'readiness.issue.no-recorded-changes': 'No file-change evidence is available',
+      'readiness.issue.no-checks': 'No recognizable validation command was recorded',
     }
 
     function createStore(initial) {
@@ -88,9 +123,12 @@ window.__ModuleLoader__.load({
     }
 
     function validatePayload(value) {
-      if (value === null || typeof value !== 'object' || value.schemaVersion !== 1
+      if (value === null || typeof value !== 'object' || value.schemaVersion !== 2
         || typeof value.sessionId !== 'string' || typeof value.title !== 'string'
         || value.stats === null || typeof value.stats !== 'object'
+        || value.readiness === null || typeof value.readiness !== 'object'
+        || !['ready', 'review', 'needs-work'].includes(value.readiness.status)
+        || !Array.isArray(value.readiness.issues)
         || value.documents === null || typeof value.documents !== 'object') {
         throw new Error('Invalid ShipLog response')
       }
@@ -136,7 +174,7 @@ window.__ModuleLoader__.load({
         })
       }
 
-      async open(sessionId) {
+      async open(sessionId, requestedTemplate) {
         const seq = ++this.requestSeq
         this.abort?.abort()
         const abort = new AbortController()
@@ -148,6 +186,7 @@ window.__ModuleLoader__.load({
           payload: null,
           drafts: null,
           locale: this.uiLocale() === 'zh' ? 'zh' : 'en',
+          template: TEMPLATES.includes(requestedTemplate) ? requestedTemplate : this.store.getSnapshot().template,
           notice: '',
           dirty: false,
           confirmClose: false,
@@ -425,10 +464,12 @@ window.__ModuleLoader__.load({
           h('span', null, t('dialog.errorBody')),
           h(Button, { onClick: () => controller.retry(), kind: 'primary', autofocus: true }, t('dialog.retry')))
       } else if (state.status === 'ready' && document !== null) {
-        const missingChanges = Math.max(
-          state.payload.stats.changeReadFailures ?? 0,
-          (state.payload.stats.changeEvents ?? 0) - (state.payload.stats.changeRecords ?? 0),
-        )
+        const readiness = state.payload.readiness
+        const stats = state.payload.stats
+        const issueText = issue => t(`readiness.issue.${issue.code}`, {
+          count: issue.count ?? 0,
+          statuses: Array.isArray(issue.statuses) ? issue.statuses.join(', ') : '',
+        })
         const onTemplateKeyDown = event => {
           const template = controller.moveTemplate(event.key)
           if (template === undefined) return
@@ -438,12 +479,26 @@ window.__ModuleLoader__.load({
         content = h(React.Fragment, null,
           h('div', { className: 'dsh-shiplog-meta' },
             h('span', null, t('dialog.stats', {
-              files: state.payload.stats.files,
-              checks: state.payload.stats.checks,
+              files: stats.files,
+              recorded: stats.recordedFiles ?? stats.files,
+              unattributed: stats.unattributedFiles ?? 0,
+              checks: stats.checks,
+              passed: stats.passed ?? 0,
+              failed: stats.failed ?? 0,
+              unknown: stats.unknown ?? Math.max(0, stats.checks - (stats.passed ?? 0) - (stats.failed ?? 0)),
             })),
-            h('span', null, t('dialog.local')),
-            missingChanges > 0 && h('span', { className: 'dsh-shiplog-change-warning' },
-              t('dialog.changeWarning', { count: missingChanges }))),
+            h('span', null, t('dialog.local'))),
+          h('section', {
+            className: `dsh-shiplog-readiness dsh-shiplog-readiness-${readiness.status}`,
+            'aria-label': t('readiness.heading'),
+          },
+          h('div', { className: 'dsh-shiplog-readiness-head' },
+            h('span', null, t('readiness.heading')),
+            h('strong', null, t(`readiness.${readiness.status}`)),
+            stats.redactions > 0 && h('span', { className: 'dsh-shiplog-redactions' },
+              t('readiness.redactions', { count: stats.redactions }))),
+          readiness.issues.length > 0 && h('ul', null, readiness.issues.map(issue =>
+            h('li', { key: issue.code }, issueText(issue))))),
           h('div', { className: 'dsh-shiplog-tabs', role: 'tablist', 'aria-label': 'ShipLog', onKeyDown: onTemplateKeyDown },
             TEMPLATES.map(template => h('button', {
               key: template,
@@ -540,7 +595,14 @@ window.__ModuleLoader__.load({
       .dsh-shiplog-centered strong { color: var(--dsw-alias-label-primary); font-size: 15px; }
       .dsh-shiplog-spinner { width: 22px; height: 22px; box-sizing: border-box; border: 2px solid var(--dsw-alias-border-l3); border-top-color: var(--dsw-alias-state-business-primary); border-radius: 50%; animation: dsh-shiplog-spin 800ms linear infinite; }
       .dsh-shiplog-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 18px; }
-      .dsh-shiplog-change-warning { flex-basis: 100%; color: var(--dsw-alias-state-warn-primary); }
+      .dsh-shiplog-readiness { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+      .dsh-shiplog-readiness-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+      .dsh-shiplog-readiness-head strong { font-weight: 600; }
+      .dsh-shiplog-readiness-ready .dsh-shiplog-readiness-head strong { color: var(--dsw-alias-state-success-primary); }
+      .dsh-shiplog-readiness-review .dsh-shiplog-readiness-head strong { color: var(--dsw-alias-state-warn-primary); }
+      .dsh-shiplog-readiness-needs-work .dsh-shiplog-readiness-head strong { color: var(--dsw-alias-state-error-primary); }
+      .dsh-shiplog-redactions { margin-inline-start: auto; color: var(--dsw-alias-label-tertiary); font-size: 11px; }
+      .dsh-shiplog-readiness ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding-inline-start: 18px; }
       .dsh-shiplog-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-module-platform); }
       .dsh-shiplog-tab { min-width: 0; height: 32px; padding: 0 10px; border: 0; border-radius: var(--dsw-radius-md); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 13px; cursor: pointer; }
       .dsh-shiplog-tab[aria-selected="true"] { background: var(--dsw-alias-bg-layer-3); box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l3); color: var(--dsw-alias-label-primary); font-weight: 500; }
@@ -603,6 +665,10 @@ window.__ModuleLoader__.load({
             run: () => controller.open(sessionId),
           }],
         }), 'shiplog: Session menu')
+        ctx.on('command/executed', (sessionId, commandName, result) => {
+          if (commandName !== 'shiplog' || result.kind !== 'success') return
+          void controller.open(sessionId, COMMAND_TEMPLATES[result.text] ?? 'pr')
+        })
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
           id: 'shiplog',
