@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "ShipLog",
+    "description": "Turn a Session into editable PR descriptions, release notes, and handoff documents. Open the Session header's More actions menu and choose Generate ShipLog. English and Chinese drafts are generated locally from committed history and available change records, with no extra model request or third-party upload. Review the basic redaction and recorded validation before publishing; older change details may be unavailable after a Host restart. Disabling ShipLog removes its menu and dialog but leaves exported files unchanged.",
+    "detail": "docs/DETAIL.md"
+  }
+}

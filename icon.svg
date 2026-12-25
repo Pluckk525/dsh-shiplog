@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="url(#shiplog-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M17 6H8a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V11l-5-5Z" />
+  <path d="M17 6v5h5" />
+  <path d="M10 15h7M10 20h5M10 25h4" />
+  <path d="m18 25 12-12m-7 0h7v7" />
+  <defs>
+    <linearGradient id="shiplog-ink" x1="7" y1="6" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#60A8F0" />
+      <stop offset="1" stop-color="#4A5CD0" />
+    </linearGradient>
+  </defs>
+</svg>

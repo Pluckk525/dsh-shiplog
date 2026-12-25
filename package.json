@@ -1,0 +1,67 @@
+{
+  "name": "dsh-shiplog",
+  "version": "0.1.0",
+  "description": "Turn DeepSeek Harness sessions into editable PR descriptions, release notes, and handoff documents.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://github.com/Pluckk525/dsh-shiplog#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pluckk525/dsh-shiplog.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Pluckk525/dsh-shiplog/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./generate": "./lib/generate.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "ROADMAP.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.5",
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check client.js && node --check lib/generate.js && node --check lib/route.js",
+    "test": "node --test tests/*.test.js",
+    "pack:inspect": "npm pack --dry-run"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-context-menu",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "release-notes",
+    "pull-request",
+    "handoff"
+  ]
+}
